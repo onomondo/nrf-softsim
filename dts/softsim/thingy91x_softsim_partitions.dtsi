@@ -20,8 +20,14 @@
  * 0x000f_c000  TF-M Protected Storage          ( 16 kB)
  *
  * External flash (GD25LE255E):
- * 0x0000_0000  Image 1 (MCUboot secondary)     (832 kB)
+ * 0x0000_0000  Image 1 (MCUboot secondary)     (768 kB)
+ * 0x000c_0000  (unused)                        ( 64 kB)
  * 0x000d_0000  FMFU (modem firmware) storage   (  4 MB)
+ *
+ * Image 1 must match Image 0 in size: MCUboot's swap-using-move refuses an
+ * upgrade when the secondary slot has more sectors than the primary. The
+ * Partition Manager file lists 0xD0000 but with share_size: [mcuboot_primary],
+ * which sized it to the 0xC0000 primary. FMFU stays at 0xD0000.
  * 0x004d_0000  Settings storage                (  8 kB)
  */
 
@@ -117,7 +123,7 @@
 
 		slot1_partition: partition@0 {
 			label = "image-1";
-			reg = <0x00000000 0xd0000>;
+			reg = <0x00000000 0xc0000>;
 		};
 
 		fmfu_storage_partition: partition@d0000 {
