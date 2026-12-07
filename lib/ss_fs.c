@@ -461,7 +461,7 @@ int ss_access(const char *path, int amode)
 	return 0;
 }
 
-int ss_mkdir(const char *path, int mode)
+int ss_create_dir(const char *path, uint32_t mode)
 {
 	/* We don't care. This is a virtual filesystem, so directories
 	 * are not really a thing. We just create files and directories are
@@ -471,10 +471,15 @@ int ss_mkdir(const char *path, int mode)
 	return 0;
 }
 
-int ss_rmdir(const char *path)
+/* The directory table is fixed, so the delete hooks refuse */
+int ss_delete_dir(const char *path)
 {
-	/* TODO: Remove all entries with directory match */
-	return 0;
+	return -ENOTSUP;
+}
+
+int ss_delete_file(const char *path)
+{
+	return -ENOTSUP;
 }
 
 int ss_remove(const char *path)
