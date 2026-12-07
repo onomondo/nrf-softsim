@@ -1,0 +1,12 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 Onomondo ApS
+# SPDX-License-Identifier: GPL-3.0-only
+#
+# Modem tracing over UART1 for SoftSIM builds on nRF91. Use this in place of
+# the NCS nrf91-modem-trace-uart snippet, which assumes the stock NCS SRAM
+# layout and overruns physical RAM with nrf91_softsim_sram.dtsi.
+# Found through this sample's CMakeLists.txt (SNIPPET_ROOT) and applied by
+# SB_CONFIG_SOFTSIM_SAMPLE_MODEM_TRACE=y; copy the directory to reuse it.
+name: softsim-modem-trace-uart
+append:
+  EXTRA_CONF_FILE: modem-trace-uart.conf
+  EXTRA_DTC_OVERLAY_FILE: modem-trace-uart.overlay

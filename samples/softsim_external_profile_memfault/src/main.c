@@ -20,12 +20,16 @@
 #include <zephyr/logging/log_ctrl.h>
 #include <zephyr/sys/reboot.h>
 
+/* Memfault is a build-time option: -DSB_CONFIG_SOFTSIM_SAMPLE_MEMFAULT=y|n.
+ * With MCUboot as well, a new image confirms itself after its first upload. */
+#if defined(CONFIG_MEMFAULT)
+#include <memfault/core/platform/device_info.h>
 #if defined(CONFIG_BOOTLOADER_MCUBOOT)
+#define CONFIRM_IMAGE_AFTER_MEMFAULT_UPLOAD 1
 #include <zephyr/dfu/mcuboot.h>
 #include <memfault/ports/zephyr/http.h>
 #endif
-
-#include <memfault/core/platform/device_info.h>
+#endif
 
 #include "profile_serial.h"
 
@@ -44,10 +48,14 @@ static const struct device *const uart_dev = DEVICE_DT_GET(DT_NODELABEL(uart0));
 /* Firmware version as reported to Memfault, e.g. "0.0.2+abc123" */
 static const char *fw_version(void)
 {
+#if defined(CONFIG_MEMFAULT)
 	sMemfaultDeviceInfo info;
 
 	memfault_platform_get_device_info(&info);
 	return info.software_version;
+#else
+	return "(built without Memfault)";
+#endif
 }
 
 static void server_transmission_work_fn(struct k_work *work)
@@ -231,7 +239,7 @@ static int provision_softsim_from_serial(void)
 }
 
 
-#if defined(CONFIG_BOOTLOADER_MCUBOOT)
+#if defined(CONFIRM_IMAGE_AFTER_MEMFAULT_UPLOAD)
 #define CONFIRM_POST_ATTEMPTS 5
 #define CONFIRM_POST_RETRY    K_SECONDS(10)
 
@@ -266,7 +274,7 @@ static void confirm_image_after_memfault_upload(void)
 
 	LOG_ERR("Image not confirmed; it will be reverted on next reboot");
 }
-#endif
+#endif /* CONFIRM_IMAGE_AFTER_MEMFAULT_UPLOAD */
 
 
 int main(void)
@@ -322,9 +330,9 @@ int main(void)
 	} while (k_sem_take(&lte_connected, K_SECONDS(10)));
 
 	LOG_INF("LTE connected!");
-	#if defined(CONFIG_BOOTLOADER_MCUBOOT)
-		confirm_image_after_memfault_upload();
-	#endif
+#if defined(CONFIRM_IMAGE_AFTER_MEMFAULT_UPLOAD)
+	confirm_image_after_memfault_upload();
+#endif
 	err = server_init();
 	if (err) {
 		LOG_ERR("Not able to initialize UDP server connection");

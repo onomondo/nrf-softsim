@@ -161,6 +161,30 @@ west build --sysbuild -b nrf9151dk/nrf9151/ns nrf/samples/cellular/at_client -- 
   -DDTC_OVERLAY_FILE="$PATH_TO_ONOMONDO_SOFTSIM/dts/softsim/nrf91_softsim_partitions.dtsi;$PATH_TO_ONOMONDO_SOFTSIM/dts/softsim/nrf91_softsim_sram.dtsi"
 ```
 
+### Modem tracing
+
+Do not use the NCS `nrf91-modem-trace-uart` snippet with `nrf91_softsim_sram.dtsi`. It
+hardcodes the application RAM for the stock SRAM split (non-secure RAM from `0x2000_8000`),
+so with the SoftSIM split (from `0x2000_c000`) the application RAM runs 16 kB past the end
+of physical RAM. That image links, then bus-faults in `malloc_prepare()` at boot; the module
+now fails such a build at configure time instead.
+
+Use the `softsim-modem-trace-uart` snippet from the Memfault sample instead
+([`snippets/`](../samples/softsim_external_profile_memfault/snippets/softsim-modem-trace-uart)).
+It enables the same UART1 trace backend and sizes the RAM from the shared
+[`nrf91_softsim_sram_layout.h`](../dts/softsim/nrf91_softsim_sram_layout.h). In that
+sample it is a toggle, `-DSB_CONFIG_SOFTSIM_SAMPLE_MODEM_TRACE=y`. To use it in another
+application, copy the snippet directory, add its parent to `SNIPPET_ROOT` before
+`find_package(Zephyr)`, and apply it to the application image only, so MCUboot is left
+alone:
+
+```
+west build --sysbuild -b nrf9151dk/nrf9151/ns <app> -- \
+  -D<app image name>_SNIPPET=softsim-modem-trace-uart
+```
+ Capture
+with nRF Cellular Monitor or `nrfutil trace lte` on the DK's second serial port.
+
 ## The filesystem template
 
 The `nvs_storage` partition must be pre-populated with the SoftSIM's initial filesystem

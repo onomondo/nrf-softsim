@@ -40,12 +40,15 @@ SAMPLE_DIR="$SCRIPT_DIR"
 
 # name | west board | build dir (relative to workspace) | extra cmake args
 BOARDS=(
-	"dk|nrf9151dk/nrf9151/ns|build_memfault|-DSB_CONFIG_BOOTLOADER_MCUBOOT=y -DEXTRA_DTC_OVERLAY_FILE=mcuboot-partitions.overlay"
+	"dk|nrf9151dk/nrf9151/ns|build_memfault|"
 	"thingy91x|thingy91x/nrf9151/ns|build_memfault_thingy91x|-Dmcuboot_CONFIG_FW_INFO_FIRMWARE_VERSION=3 -Dmcuboot_s1_variant_CONFIG_FW_INFO_FIRMWARE_VERSION=3"
 )
 # Thingy:91 X: MCUboot runs under B0, which boots the S0/S1 copy with the
 # higher FW_INFO version. Version 3 is the MCUboot with the fixed image-1 size
 # (0xc0000); devices updated in the field already run it, so never go below 3.
+# Memfault, its key file and MCUboot (with mcuboot-partitions.overlay on the DK)
+# come from the sample's sysbuild toggles; releases never carry modem tracing.
+FEATURE_ARGS="-DSB_CONFIG_SOFTSIM_SAMPLE_MEMFAULT=y -DSB_CONFIG_SOFTSIM_SAMPLE_MODEM_TRACE=n"
 
 usage() { sed -n '2,35p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 
@@ -177,7 +180,7 @@ build_board() {
 	# not sit in the build dir: Zephyr merges every *.conf in the build dir
 	# root into sysbuild, and --pristine deletes the build dir before CMake
 	# reads the fragment.
-	local conf_files="memfault-key.conf"
+	local conf_files="" # memfault-key.conf is added by sysbuild.cmake
 	local frag="$OUT/.fragments/$name-version.conf"
 	rm -rf "$WORKSPACE/$build_dir/memfault-release-version.conf" \
 		"$WORKSPACE/$build_dir/memfault_release" # old locations
@@ -185,7 +188,7 @@ build_board() {
 		mkdir -p "$(dirname "$frag")"
 		printf 'CONFIG_MEMFAULT_NCS_FW_VERSION_STATIC=y\nCONFIG_MEMFAULT_NCS_FW_VERSION="%s"\n' \
 			"$RELEASE_VERSION" >"$frag"
-		conf_files="$conf_files;$frag"
+		conf_files="$frag"
 	else
 		rm -f "$frag"
 	fi
@@ -196,7 +199,7 @@ build_board() {
 	[[ $PRISTINE -eq 1 ]] && pristine_arg=(-p always)
 	# shellcheck disable=SC2086
 	west build --sysbuild "${pristine_arg[@]}" -b "$board" "$SAMPLE_DIR" \
-		-d "$WORKSPACE/$build_dir" -- "-DEXTRA_CONF_FILE=$conf_files" $extra
+		-d "$WORKSPACE/$build_dir" -- "-DEXTRA_CONF_FILE=$conf_files" $FEATURE_ARGS $extra
 
 	local app="$WORKSPACE/$build_dir/$(basename "$SAMPLE_DIR")"
 	local cfg="$app/zephyr/.config"

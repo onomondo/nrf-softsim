@@ -1,0 +1,38 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 Onomondo ApS
+# SPDX-License-Identifier: GPL-3.0-only
+#
+# Build-time feature toggles for this sample, set on the west command line:
+#   west build -b <board> <sample> -- \
+#     -DSB_CONFIG_SOFTSIM_SAMPLE_MEMFAULT=n \
+#     -DSB_CONFIG_SOFTSIM_SAMPLE_MODEM_TRACE=y
+# sysbuild.cmake turns them into application-image settings.
+
+menu "SoftSIM sample features"
+
+config SOFTSIM_SAMPLE_MEMFAULT
+	bool "Memfault (crash reports, metrics, FOTA)"
+	default y
+	help
+	  Adds overlay-memfault.conf and memfault-key.conf (local, not in git;
+	  holds CONFIG_MEMFAULT_NCS_PROJECT_KEY) to the application, and builds
+	  with MCUboot for Memfault FOTA. On the nRF91 DKs this also applies
+	  mcuboot-partitions.overlay; the Thingy:91 (X) layouts already include
+	  MCUboot.
+
+config SOFTSIM_SAMPLE_MODEM_TRACE
+	bool "Modem traces over UART for nRF Cellular Monitor / nrfutil trace"
+	help
+	  Applies the softsim-modem-trace-uart snippet to the application:
+	  modem traces stream on UART1 at 1 Mbaud (the second serial port on the
+	  DKs) and 16 kB of non-secure RAM moves to the modem trace buffer.
+	  With Memfault on as well, overlay-modem-trace.conf turns off the
+	  periodic Memfault FOTA check, so a deployed release (without tracing)
+	  does not replace the trace build.
+
+endmenu
+
+choice BOOTLOADER
+	default BOOTLOADER_MCUBOOT if SOFTSIM_SAMPLE_MEMFAULT
+endchoice
+
+source "share/sysbuild/Kconfig"

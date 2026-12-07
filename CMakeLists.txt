@@ -12,6 +12,33 @@ if(CONFIG_SOFTSIM AND CONFIG_HEAP_MEM_POOL_SIZE GREATER_EQUAL 30000)
 endif()
 
 if(CONFIG_SOFTSIM AND NOT CONFIG_PARTITION_MANAGER_ENABLED)
+  # Fail the build if an overlay or snippet pushes the application RAM past the
+  # non-secure SRAM region. Such an image links, then bus-faults at boot when
+  # malloc_prepare() claims "the rest of RAM". The NCS nrf91-modem-trace-*
+  # snippets do this with nrf91_softsim_sram.dtsi: they hardcode sram0_ns_app
+  # for a non-secure region starting at 0x2000_8000, not 0x2000_c000.
+  dt_nodelabel(_softsim_ns_path     NODELABEL sram0_ns)
+  dt_nodelabel(_softsim_ns_app_path NODELABEL sram0_ns_app)
+  if(_softsim_ns_path AND _softsim_ns_app_path)
+    dt_reg_addr(_softsim_ns_addr     PATH ${_softsim_ns_path})
+    dt_reg_size(_softsim_ns_size     PATH ${_softsim_ns_path})
+    dt_reg_addr(_softsim_ns_app_addr PATH ${_softsim_ns_app_path})
+    dt_reg_size(_softsim_ns_app_size PATH ${_softsim_ns_app_path})
+    math(EXPR _softsim_ns_end     "${_softsim_ns_addr} + ${_softsim_ns_size}")
+    math(EXPR _softsim_ns_app_end "${_softsim_ns_app_addr} + ${_softsim_ns_app_size}")
+    if(_softsim_ns_app_end GREATER _softsim_ns_end)
+      math(EXPR _softsim_ns_end_hex     "${_softsim_ns_end}"     OUTPUT_FORMAT HEXADECIMAL)
+      math(EXPR _softsim_ns_app_end_hex "${_softsim_ns_app_end}" OUTPUT_FORMAT HEXADECIMAL)
+      message(FATAL_ERROR "SoftSIM: application RAM (sram0_ns_app) ends at "
+        "${_softsim_ns_app_end_hex}, past the non-secure SRAM region ending at "
+        "${_softsim_ns_end_hex}; the image would fault at boot. A snippet that "
+        "assumes the stock NCS SRAM layout is the usual cause: for modem tracing "
+        "use the softsim-modem-trace-uart snippet from "
+        "samples/softsim_external_profile_memfault/snippets/ instead of "
+        "nrf91-modem-trace-uart.")
+    endif()
+  endif()
+
   # Devicetree partitioning: generate the template SoftSIM filesystem hex at
   # the nvs_storage partition address. (With the deprecated Partition Manager
   # this is done in sysbuild/CMakeLists.txt from PM's computed address.)

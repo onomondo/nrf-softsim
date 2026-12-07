@@ -15,29 +15,35 @@
  * 0x2000_c000  Non-secure RAM                  (208 kB)
  *   0x2000_c000  Modem shared area             (17768 B)
  *   0x2001_0568  Application RAM
+ *
+ * Sizes live in nrf91_softsim_sram_layout.h, shared with the
+ * softsim-modem-trace-uart snippet in the Memfault sample. Unit addresses in node names must stay
+ * literal: keep them in step with that header.
  */
+
+#include <softsim/nrf91_softsim_sram_layout.h>
 
 /delete-node/ &sram0_s;
 /delete-node/ &sram0_ns;
 
 &sram0 {
 	sram0_s: sram@0 {
-		reg = <0x0 0xc000>;
+		reg = <0x0 SOFTSIM_SRAM_S_SIZE>;
 	};
 
 	sram0_ns: sram@c000 {
-		reg = <0xc000 0x34000>;
+		reg = <SOFTSIM_SRAM_S_SIZE SOFTSIM_SRAM_NS_SIZE>;
 		#address-cells = <1>;
 		#size-cells = <1>;
-		ranges = <0x0 0xc000 0x34000>;
+		ranges = <0x0 SOFTSIM_SRAM_S_SIZE SOFTSIM_SRAM_NS_SIZE>;
 
 		/* Must be in first 128 kB of RAM. */
 		sram0_ns_modem: sram0_ns@0 {
 			/* Modem (shared) memory */
-			reg = <0x0 0x4568>;
+			reg = <0x0 SOFTSIM_MODEM_SHM_SIZE>;
 			#address-cells = <1>;
 			#size-cells = <1>;
-			ranges = <0x0 0x0 0x4568>;
+			ranges = <0x0 0x0 SOFTSIM_MODEM_SHM_SIZE>;
 
 			cpuapp_cpucell_ipc_shm_ctrl: sram0_ns_modem@0 {
 				/* Modem IPC control */
@@ -57,7 +63,7 @@
 
 		sram0_ns_app: sram0_ns@4568 {
 			/* Non-Secure application memory */
-			reg = <0x4568 0x2fa98>;
+			reg = <SOFTSIM_MODEM_SHM_SIZE (SOFTSIM_SRAM_NS_SIZE - SOFTSIM_MODEM_SHM_SIZE)>;
 		};
 	};
 };

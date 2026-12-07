@@ -1,0 +1,44 @@
+/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 Onomondo ApS
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * The NCS nrf91-modem-trace-uart overlay, adapted to nrf91_softsim_sram.dtsi:
+ * the modem shared area grows to include the 16 kB trace region and the
+ * application RAM shrinks so it still ends at the top of non-secure RAM.
+ * Apply after the board overlay that includes nrf91_softsim_sram.dtsi.
+ */
+
+#include <softsim/nrf91_softsim_sram_layout.h>
+
+/* Enable uart1 for tracing. */
+&uart1 {
+	status = "okay";
+	current-speed = <1000000>;
+};
+
+/ {
+	chosen {
+		nordic,modem-trace-uart = &uart1;
+	};
+};
+
+/* Increase modem (shared) memory. Must stay in the first 128 kB of RAM. */
+&sram0_ns_modem {
+	reg = <0x0 SOFTSIM_MODEM_SHM_WITH_TRACE_SIZE>;
+	ranges = <0x0 0x0 SOFTSIM_MODEM_SHM_WITH_TRACE_SIZE>;
+
+	cpucell_cpuapp_ipc_shm_trace: sram0_ns_modem@4800 {
+		/* Modem trace memory */
+		reg = <SOFTSIM_MODEM_SHM_TRACE_OFFSET SOFTSIM_MODEM_SHM_TRACE_SIZE>;
+	};
+};
+
+/* Move and shrink non-secure application memory to follow the modem area. */
+/delete-node/ &sram0_ns_app;
+
+&sram0_ns {
+	sram0_ns_app: sram0_ns@8800 {
+		reg = <SOFTSIM_MODEM_SHM_WITH_TRACE_SIZE
+		       (SOFTSIM_SRAM_NS_SIZE - SOFTSIM_MODEM_SHM_WITH_TRACE_SIZE)>;
+	};
+};
