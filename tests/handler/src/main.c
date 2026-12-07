@@ -76,9 +76,12 @@ void port_free(void *ptr)
  * against the real header. Hand-written recording stub instead. (The profile
  * parser, ss_profile_from_string, has the same signature problem but is not
  * faked at all: the provisioning suite below compiles the real one.)
+ *
+ * fail_at makes the Nth call (1-based) report a failed import; 0 never fails.
  */
 static struct {
 	int count;
+	int fail_at;
 	enum key_identifier_base ids[8];
 	uint8_t keys[8][16];
 } key_setup;
@@ -91,7 +94,7 @@ int ss_utils_setup_key(size_t key_len, uint8_t key[static key_len], enum key_ide
 		memcpy(key_setup.keys[key_setup.count], key, key_len);
 	}
 	key_setup.count++;
-	return 0;
+	return key_setup.count == key_setup.fail_at ? -1 : 0;
 }
 
 #define ALL_FAKES(F)                                                                               \
@@ -696,6 +699,36 @@ ZTEST(softsim_provision, test_valid_profile_provisions)
 	zassert_equal(key_setup.ids[2], KEY_ID_KID);
 	for (int i = 0; i < 3; i++) {
 		zassert_mem_equal(key_setup.keys[i], ts48_key, sizeof(ts48_key));
+	}
+}
+
+/*
+ * port_provision() replaces KI/KIC/KID on flash with one-byte tags that point
+ * into the key store, so once it has run a key that did not import is gone for
+ * good -- and the written IMSI makes the device look provisioned, so it is not
+ * retried. A failed import of any of the three keys must therefore fail the
+ * provisioning before port_provision() runs, and stop at the key that failed.
+ */
+ZTEST(softsim_provision, test_a_failed_key_import_stops_provisioning)
+{
+	static const enum key_identifier_base order[] = {KEY_ID_KI, KEY_ID_KIC, KEY_ID_KID};
+
+	for (int fail_at = 1; fail_at <= (int)ARRAY_SIZE(order); fail_at++) {
+		uint8_t buf[sizeof(ts48_profile)];
+
+		reset_all_fakes();
+		key_setup.fail_at = fail_at;
+		memcpy(buf, ts48_profile, sizeof(ts48_profile));
+
+		zassert_true(nrf_softsim_provision(buf, sizeof(ts48_profile) - 1) != 0,
+			     "a failed import of key %d was reported as success",
+			     order[fail_at - 1]);
+		zassert_equal(port_provision_fake.call_count, 0,
+			      "port_provision() ran after key %d failed to import",
+			      order[fail_at - 1]);
+		zassert_equal(key_setup.count, fail_at,
+			      "provisioning went on importing after key %d failed",
+			      order[fail_at - 1]);
 	}
 }
 
