@@ -32,6 +32,49 @@ enum key_identifier_base {
 };
 
 /**
+ * @brief Calculate cryptographic checksum (CC)
+ *
+ * @param cc Pointer to output buffer for CC
+ * @param cc_len Length of the CC buffer
+ * @param key Pointer to key data
+ * @param key_len Length of the key data
+ * @param alg Encryption algorithm to use
+ * @param data1 Pointer to first data block
+ * @param data1_len Length of the first data block
+ * @param data2 Pointer to second data block
+ * @param data2_len Length of the second data block
+ *
+ * @return int 0 on success, negative error code otherwise
+ */
+int ss_utils_ota_calc_cc(uint8_t *cc, size_t cc_len, uint8_t *key, size_t key_len,
+			 enum enc_algorithm alg, uint8_t *data1, size_t data1_len, uint8_t *data2,
+			 size_t data2_len);
+
+/**
+ * @brief Perform in-place AES decryption
+ *
+ * Using common UICC OTA settings (CBC mode, zero IV)
+ *
+ * @param buffer Pointer to buffer containing ciphertext
+ * @param buffer_len Length of the buffer (must be a multiple of 16)
+ * @param key Pointer to AES key
+ * @param key_len Length of the AES key
+ */
+void ss_utils_aes_decrypt(uint8_t *buffer, size_t buffer_len, const uint8_t *key, size_t key_len);
+
+/**
+ * @brief Perform in-place AES encryption
+ *
+ * Using common UICC OTA settings (CBC mode, zero IV)
+ *
+ * @param buffer Pointer to buffer containing plaintext
+ * @param buffer_len Length of the buffer (must be a multiple of 16)
+ * @param key Pointer to AES key
+ * @param key_len Length of the AES key
+ */
+void ss_utils_aes_encrypt(uint8_t *buffer, size_t buffer_len, const uint8_t *key, size_t key_len);
+
+/**
  * @brief Import a key into the PSA key store for encryption/decryption/CC calculation
  *
  * @param key Pointer to key data
