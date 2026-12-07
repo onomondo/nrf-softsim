@@ -139,18 +139,6 @@ exit:
 	return status == PSA_SUCCESS ? 0 : -EINVAL;
 }
 
-/* We have dropped 3DES support. AES is better in all aspects except support by other operators
- * might be limited. */
-void ss_utils_3des_decrypt(uint8_t *buffer, size_t buffer_len, const uint8_t *key)
-{
-	return;
-}
-
-void ss_utils_3des_encrypt(uint8_t *buffer, size_t buffer_len, const uint8_t *key)
-{
-	return;
-}
-
 void ss_utils_aes_decrypt(uint8_t *buffer, size_t buffer_len, const uint8_t *key, size_t key_len)
 {
 	enum key_identifier_base key_id = key_tag_to_psa_id(key[0]);

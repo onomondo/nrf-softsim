@@ -218,9 +218,8 @@ ZTEST(softsim_crypto, test_ota_checksum_refuses_other_algorithms)
 	memcpy(data2, cmac_data2, sizeof(data2));
 
 	zassert_true(ss_utils_ota_calc_cc(cc, sizeof(cc), (uint8_t *)kid_ref, sizeof(kid_ref),
-					  TRIPLE_DES_CBC2, data1, sizeof(data1), data2,
-					  sizeof(data2)) != 0,
-		     "3DES CMAC was accepted");
+					  AES_CBC, data1, sizeof(data1), data2, sizeof(data2)) != 0,
+		     "AES CBC was accepted");
 
 	/* The checksum key must be KID: KIC has no signing usage flag. */
 	zassert_true(ss_utils_ota_calc_cc(cc, sizeof(cc), (uint8_t *)kic_ref, sizeof(kic_ref),
@@ -345,24 +344,3 @@ ZTEST(softsim_crypto, test_a_failed_key_import_is_reported)
 	zassert_true(rc != 0, "ss_utils_setup_key() reported a failed import as success");
 }
 ZTEST_EXPECT_FAIL(softsim_crypto, test_a_failed_key_import_is_reported);
-
-/*
- * Known defect. 3DES support was dropped by making both helpers return without
- * touching the buffer, so a profile that expects 3DES OTA security gets
- * plaintext where ciphertext is required, silently. Returning an error, or not
- * offering the symbols at all, would at least surface it.
- *
- * Expected to fail until they report the lack of support.
- */
-ZTEST(softsim_crypto, test_3des_does_not_pretend_to_encrypt)
-{
-	uint8_t buf[sizeof(plaintext)];
-
-	memcpy(buf, plaintext, sizeof(buf));
-
-	ss_utils_3des_encrypt(buf, sizeof(buf), test_key);
-
-	zassert_true(memcmp(buf, plaintext, sizeof(buf)) != 0,
-		     "ss_utils_3des_encrypt() left the plaintext untouched");
-}
-ZTEST_EXPECT_FAIL(softsim_crypto, test_3des_does_not_pretend_to_encrypt);

@@ -11,22 +11,13 @@
 #include <errno.h>
 
 #include <onomondo/softsim/log.h>
+#include <onomondo/softsim/crypto.h>
 
 #define AES_BLOCKSIZE 16
 
 /* Binary width of a key as imported into the PSA key store. The onomondo-uicc
  * profile parser hands back KI/KIC/KID as 16 raw bytes. */
 #define AES_KEY_SIZE 16
-
-/**
- * @brief Encryption algorithms supported by calc_cc
- */
-enum enc_algorithm {
-	NONE,
-	TRIPLE_DES_CBC2,
-	AES_CBC,
-	AES_CMAC,
-};
 
 /**
  * @brief PSA persistent key ids of the SoftSIM keys
@@ -58,24 +49,6 @@ enum key_identifier_base {
 int ss_utils_ota_calc_cc(uint8_t *cc, size_t cc_len, uint8_t *key, size_t key_len,
 			 enum enc_algorithm alg, uint8_t *data1, size_t data1_len, uint8_t *data2,
 			 size_t data2_len);
-
-/**
- * @brief Perform in-place 3DES decryption
- *
- * @param buffer Pointer to buffer containing ciphertext
- * @param buffer_len Length of the buffer
- * @param key Pointer to 3DES key
- */
-void ss_utils_3des_decrypt(uint8_t *buffer, size_t buffer_len, const uint8_t *key);
-
-/**
- * @brief Perform in-place 3DES encryption
- *
- * @param buffer Pointer to buffer containing plaintext
- * @param buffer_len Length of the buffer
- * @param key Pointer to 3DES key
- */
-void ss_utils_3des_encrypt(uint8_t *buffer, size_t buffer_len, const uint8_t *key);
 
 /**
  * @brief Perform in-place AES decryption
