@@ -186,12 +186,12 @@ onomondo-uicc reaches the platform through four interfaces, declared in the subm
 | Port | Header | nRF91 implementation |
 |---|---|---|
 | Storage | `storage.h` (+ the `fs.h` shim) | [`ss_fs.c`](../lib/ss_fs.c) + [`ss_cache.c`](../lib/ss_cache.c): Zephyr NVS + RAM cache |
-| Crypto | `crypto.h` | [`ss_crypto.c`](../lib/ss_crypto.c): PSA Crypto, keys by reference (AES/AES-CMAC only — the 3DES entry points are stubs) |
+| Crypto | `crypto.h` | [`ss_crypto.c`](../lib/ss_crypto.c): PSA Crypto, keys by reference (AES/AES-CMAC only) |
 | Memory | `mem.h` | [`ss_heap.c`](../lib/ss_heap.c): a private `k_heap`, sized by `CONFIG_SOFTSIM_HEAP_SIZE` |
 | Logging | `log.h` | [`ss_logp_zephyr.c`](../lib/ss_logp_zephyr.c): Zephyr log module |
 
 `CONFIG_SOFTSIM_UICC_EXTERNAL_CRYPTO_IMPL=y` (the nRF91 default) is what swaps the
-submodule's software AES/3DES for the PSA port; `CONFIG_SOFTSIM_UICC_EXTERNAL_KEY_LOAD`
+submodule's software AES for the PSA port; `CONFIG_SOFTSIM_UICC_EXTERNAL_KEY_LOAD`
 is the alternative for platforms keeping software crypto with keys from a secure element.
 
 ## The rest of the tree
