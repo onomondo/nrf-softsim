@@ -219,7 +219,7 @@ ZTEST(softsim_crypto, test_ota_checksum_refuses_other_algorithms)
 
 	zassert_true(ss_utils_ota_calc_cc(cc, sizeof(cc), (uint8_t *)kid_ref, sizeof(kid_ref),
 					  AES_CBC, data1, sizeof(data1), data2, sizeof(data2)) != 0,
-		     "AES CBC was accepted");
+		     "AES-CBC was accepted as a checksum algorithm");
 
 	/* The checksum key must be KID: KIC has no signing usage flag. */
 	zassert_true(ss_utils_ota_calc_cc(cc, sizeof(cc), (uint8_t *)kic_ref, sizeof(kic_ref),
@@ -289,20 +289,10 @@ ZTEST(softsim_crypto, test_a_failed_cipher_wipes_the_buffer)
 	zassert_mem_equal(buf, zeros, sizeof(buf), "a failed cipher left bytes behind");
 }
 
-/* --- documented defects ---------------------------------------------------- */
-
 /*
- * Known defect. ss_utils_setup_key() ignores what the import helper returns and
- * always reports success, and nrf_softsim_provision() then logs that the keys
- * were written and carries on to write the IMSI. A device whose key import
- * failed therefore looks provisioned and can never authenticate -- the one
- * failure mode that cannot be recovered from the field.
- *
  * The import is made to fail by filling the key store first, which is a real
  * failure mode (TF-M's ITS holds CONFIG_TFM_ITS_NUM_ASSETS assets) and keeps the key itself
  * valid, so the length assertions inside the function are not what trips.
- *
- * Expected to fail until the return value is propagated.
  */
 ZTEST(softsim_crypto, test_a_failed_key_import_is_reported)
 {
@@ -343,4 +333,3 @@ ZTEST(softsim_crypto, test_a_failed_key_import_is_reported)
 	zassert_equal(exists, 0, "the import was expected to fail but the key is present");
 	zassert_true(rc != 0, "ss_utils_setup_key() reported a failed import as success");
 }
-ZTEST_EXPECT_FAIL(softsim_crypto, test_a_failed_key_import_is_reported);

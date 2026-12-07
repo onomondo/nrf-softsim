@@ -259,6 +259,7 @@ int ss_utils_setup_key_helper(size_t key_len, uint8_t key[static key_len], int k
 int ss_utils_setup_key(size_t key_len, uint8_t key[static key_len], enum key_identifier_base key_id)
 {
 	psa_status_t status;
+	int rc;
 
 	__ASSERT_NO_MSG(key_len == AES_BLOCKSIZE);
 	__ASSERT_NO_MSG(key_id >= KEY_ID_KI && key_id <= KEY_ID_KID);
@@ -278,25 +279,29 @@ int ss_utils_setup_key(size_t key_len, uint8_t key[static key_len], enum key_ide
 	switch (key_id) {
 	case KEY_ID_KI:
 		/* KI only used for encryption */
-		ss_utils_setup_key_helper(key_len, key, key_id, PSA_KEY_USAGE_ENCRYPT,
-					  PSA_ALG_CBC_NO_PADDING, PSA_KEY_TYPE_AES);
+		rc = ss_utils_setup_key_helper(key_len, key, key_id, PSA_KEY_USAGE_ENCRYPT,
+					       PSA_ALG_CBC_NO_PADDING, PSA_KEY_TYPE_AES);
 		break;
 	case KEY_ID_KIC:
 		/* KIC only used for encryption/decrypt AES operations */
-		ss_utils_setup_key_helper(key_len, key, key_id,
-					  PSA_KEY_USAGE_ENCRYPT | PSA_KEY_USAGE_DECRYPT,
-					  PSA_ALG_CBC_NO_PADDING, PSA_KEY_TYPE_AES);
+		rc = ss_utils_setup_key_helper(key_len, key, key_id,
+					       PSA_KEY_USAGE_ENCRYPT | PSA_KEY_USAGE_DECRYPT,
+					       PSA_ALG_CBC_NO_PADDING, PSA_KEY_TYPE_AES);
 		break;
 	case KEY_ID_KID:
 		/* KID only used for CMAC operations */
-		ss_utils_setup_key_helper(key_len, key, key_id, PSA_KEY_USAGE_SIGN_MESSAGE,
-					  PSA_ALG_CMAC, PSA_KEY_TYPE_AES);
+		rc = ss_utils_setup_key_helper(key_len, key, key_id, PSA_KEY_USAGE_SIGN_MESSAGE,
+					       PSA_ALG_CMAC, PSA_KEY_TYPE_AES);
 		break;
 	default:
 		LOG_ERR("Unknown key id: %d", key_id);
 		return -1;
 	}
 
+	if (rc != 0) {
+		LOG_ERR("Failed to setup key %d", key_id);
+		return rc;
+	}
 	LOG_DBG("Key %d setup successfully", key_id);
 
 	return 0;
