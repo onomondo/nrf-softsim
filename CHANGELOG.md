@@ -1,5 +1,24 @@
 # Changelog
 
+## [7.1.0](https://github.com/onomondo/nrf-softsim/compare/v7.0.1...v7.1.0) (2026-12-10)
+
+
+### Features
+
+* select the SoftSIM filesystem backend, NVS by default ([#228](https://github.com/onomondo/nrf-softsim/issues/228)) ([9ce9023](https://github.com/onomondo/nrf-softsim/commit/9ce9023d731ff81f44f6e2bc3b29798a84e08504))
+
+
+### Bug Fixes
+
+* accept NVS settings in a dedicated devicetree partition ([#229](https://github.com/onomondo/nrf-softsim/issues/229)) ([b9b7c44](https://github.com/onomondo/nrf-softsim/commit/b9b7c44b93d9c81e62289195bd1cec7969fe600b))
+* **crypto:** stop provisioning when PSA key import fails ([#270](https://github.com/onomondo/nrf-softsim/issues/270)) ([436b524](https://github.com/onomondo/nrf-softsim/commit/436b5245648f1de2dccbffabe2d4ba3d53736816))
+* refuse DELETE FILE instead of answering 9000 ([#202](https://github.com/onomondo/nrf-softsim/issues/202)) ([5c36756](https://github.com/onomondo/nrf-softsim/commit/5c3675697a2cb066db0bf2a58bb945051ebb5aa5))
+
+
+### Performance Improvements
+
+* **deps:** update dependency lib/onomondo-uicc to v2.5.2 ([#276](https://github.com/onomondo/nrf-softsim/issues/276)) ([e62e195](https://github.com/onomondo/nrf-softsim/commit/e62e195d2a4ee4df2eadab3a074d31d0ec18e825))
+
 ## [7.0.1](https://github.com/onomondo/nrf-softsim/compare/v7.0.0...v7.0.1) (2026-11-26)
 
 
