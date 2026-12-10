@@ -674,6 +674,25 @@ ZTEST(softsim_fs, test_provisioning_overlays_smsp_and_smsc_on_record_1)
 	zassert_equal(read_flash_record(SMSP_PROV_ID, buf, sizeof(buf)), sizeof(buf),
 		      "EF.SMSP changed length");
 	zassert_mem_equal(buf, want, sizeof(buf), "EF.SMSP");
+
+	zassert_ok(ss_deinit_fs(), "ss_deinit_fs() failed");
+	seed_nvs();
+	zassert_ok(ss_init_fs(), "the filesystem did not come back up after the re-seed");
+}
+
+/* The modem's DEINIT frees the filesystem; a provisioned profile is still detected. */
+ZTEST(softsim_fs, test_provisioned_is_detected_after_deinit)
+{
+	struct ss_profile profile;
+
+	memset(&profile, '1', sizeof(profile));
+	zassert_ok(port_provision(&profile), "provisioning failed");
+	zassert_ok(ss_deinit_fs(), "ss_deinit_fs() failed");
+	zassert_equal(port_check_provisioned(), 1, "the profile was not detected after deinit");
+
+	zassert_ok(ss_deinit_fs(), "ss_deinit_fs() failed");
+	seed_nvs();
+	zassert_ok(ss_init_fs(), "the filesystem did not come back up after the re-seed");
 }
 
 /* No template on flash: nothing reads as provisioned and provisioning fails. */
