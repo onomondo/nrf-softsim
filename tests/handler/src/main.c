@@ -780,6 +780,35 @@ ZTEST(softsim_provision, test_a_failed_key_import_stops_provisioning)
 	}
 }
 
+ZTEST(softsim_provision, test_provisioning_ends_a_suspended_session)
+{
+	uint8_t buf[sizeof(ts48_profile)];
+
+	memcpy(buf, ts48_profile, sizeof(ts48_profile));
+	ctx = FAKE_CTX;
+	ss_is_suspended_fake.return_val = 1;
+
+	zassert_ok(nrf_softsim_provision(buf, sizeof(ts48_profile) - 1));
+	zassert_equal(ss_free_ctx_fake.call_count, 1, "the suspended context was kept");
+	zassert_equal(ss_deinit_fs_fake.call_count, 1, "the old profile's cache was kept");
+	zassert_is_null(ctx, "the next INIT must create a new context");
+	zassert_equal(port_provision_fake.call_count, 1);
+}
+
+ZTEST(softsim_provision, test_provisioning_fails_if_the_suspended_cache_is_kept)
+{
+	uint8_t buf[sizeof(ts48_profile)];
+
+	memcpy(buf, ts48_profile, sizeof(ts48_profile));
+	ctx = FAKE_CTX;
+	ss_is_suspended_fake.return_val = 1;
+	ss_deinit_fs_fake.return_val = -1;
+
+	zassert_true(nrf_softsim_provision(buf, sizeof(ts48_profile) - 1) != 0);
+	zassert_equal(port_provision_fake.call_count, 0);
+	zassert_equal(key_setup.count, 0);
+}
+
 ZTEST(softsim_provision, test_missing_required_field_is_rejected)
 {
 	/* IMSI, ICCID, OPC, KI, KIC, KID -- dropping any one of them must fail

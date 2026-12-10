@@ -161,17 +161,31 @@ int nrf_softsim_provision(uint8_t *profile_r, size_t len)
 		return -1;
 	}
 
+	k_mutex_lock(&softsim_lock, K_FOREVER);
+
+	/* A suspended session would resume with the old profile's cached files */
+	if (ss_is_suspended(ctx)) {
+		ss_free_ctx(ctx);
+		ctx = NULL;
+		if (ss_deinit_fs()) {
+			k_mutex_unlock(&softsim_lock);
+			ss_profile_wipe(&profile);
+			LOG_ERR("SoftSIM failed to end the suspended session");
+			return -1;
+		}
+	}
+
 	/* Import to psa_crypto */
 	if (ss_utils_setup_key(AES_KEY_SIZE, profile.k, KEY_ID_KI) ||
 	    ss_utils_setup_key(AES_KEY_SIZE, profile.kic, KEY_ID_KIC) ||
 	    ss_utils_setup_key(AES_KEY_SIZE, profile.kid, KEY_ID_KID)) {
+		k_mutex_unlock(&softsim_lock);
 		LOG_ERR("SoftSIM failed to import keys into the PSA key store");
 		ss_profile_wipe(&profile);
 		return -1;
 	}
 	LOG_INF("SoftSIM keys imported into the PSA key store");
 
-	k_mutex_lock(&softsim_lock, K_FOREVER);
 	int status = port_provision(&profile);
 	k_mutex_unlock(&softsim_lock);
 
