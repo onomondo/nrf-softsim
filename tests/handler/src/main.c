@@ -529,6 +529,54 @@ ZTEST(softsim_handler, test_suspended_deinit_commits_the_cache_after_answering)
 	zassert_equal(answers_at_commit, 2, "the commit must not delay the DEINIT's answer");
 }
 
+/* --- serialization with the API -------------------------------------------- */
+
+static K_SEM_DEFINE(res_entered, 0, 1);
+static K_SEM_DEFINE(res_release, 0, 1);
+static K_THREAD_STACK_DEFINE(check_stack, 2048);
+static struct k_thread check_thread;
+
+static int res_blocking(enum nrf_modem_softsim_cmd req, uint16_t req_id, const void *data,
+			uint16_t data_len)
+{
+	ARG_UNUSED(req);
+	ARG_UNUSED(req_id);
+	ARG_UNUSED(data);
+	ARG_UNUSED(data_len);
+
+	k_sem_give(&res_entered);
+	k_sem_take(&res_release, K_FOREVER);
+	return 0;
+}
+
+static void check_provisioned_entry(void *p1, void *p2, void *p3)
+{
+	ARG_UNUSED(p1);
+	ARG_UNUSED(p2);
+	ARG_UNUSED(p3);
+
+	(void)nrf_softsim_check_provisioned();
+}
+
+/* The API must not touch the filesystem while the worker handles a request. */
+ZTEST(softsim_handler, test_check_provisioned_waits_for_the_worker)
+{
+	nrf_modem_softsim_res_fake.custom_fake = res_blocking;
+	submit(NRF_MODEM_SOFTSIM_DEINIT, 1, NULL, 0);
+	zassert_ok(k_sem_take(&res_entered, K_SECONDS(2)), "the worker did not answer");
+
+	k_thread_create(&check_thread, check_stack, K_THREAD_STACK_SIZEOF(check_stack),
+			check_provisioned_entry, NULL, NULL, NULL,
+			k_thread_priority_get(k_current_get()), 0, K_NO_WAIT);
+	k_msleep(10);
+	zassert_equal(ss_utils_check_key_existence_fake.call_count, 0,
+		      "the check ran while the worker was handling a request");
+
+	k_sem_give(&res_release);
+	zassert_ok(k_thread_join(&check_thread, K_SECONDS(2)));
+	zassert_equal(ss_utils_check_key_existence_fake.call_count, 1);
+}
+
 /* --- the NULL-context orderings -------------------------------------------- */
 
 /*
