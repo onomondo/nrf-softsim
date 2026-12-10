@@ -119,7 +119,8 @@ Partition Manager layouts, so firmware upgrades keep provisioned profiles intact
 The DK MCUboot layout is new (no supported MCUboot configuration existed before) but keeps
 `nvs_storage` at the same address.
 
-Custom layouts are fine as long as a 32 kB `nvs_storage` partition exists. On the DK and
+Custom layouts are fine as long as a 32 kB `nvs_storage` partition exists (LittleFS has
+extra requirements, see [LittleFS](#littlefs)). On the DK and
 Thingy:91 X layouts that node **also carries the `storage_partition` label**, which is how
 TF-M configures the range as non-secure in the SPU; without it the first NVS write faults.
 (The Thingy:91 layout is the exception: `storage_partition` there is a separate settings
@@ -168,6 +169,44 @@ The SoftSIM filesystem is stored through a backend, chosen with the Kconfig choi
 it does not need to be set. The choice selects the port sources built in
 [`lib/`](../lib/CMakeLists.txt) (`ss_fs.c` and `ss_cache.c` for NVS) and turns on what the
 backend needs (`CONFIG_NVS`).
+
+### LittleFS
+
+`CONFIG_SOFTSIM_FS_LFS` stores the filesystem in LittleFS instead
+([`lib/ss_fs_littlefs.c`](../lib/ss_fs_littlefs.c)). Enable it on the `west build` command
+line, not in `prj.conf`:
+
+```
+west build -p -b nrf9151dk/nrf9151/ns samples/softsim_external_profile -- -DCONFIG_SOFTSIM_FS_LFS=y
+```
+
+LittleFS needs a 48 kB storage partition instead of 32 kB. The module's sysbuild hook
+applies the matching `dts/softsim/storage-48k*.overlay` for the board and bootloader, and
+with MCUboot gives the bootloader the same slot layout as the application. The hook runs
+before the application's `prj.conf` is read, so it only sees the option on the command
+line. Set anywhere else, the build fails with a partition size error that says so.
+
+LittleFS needs devicetree partitioning; it does not support the Partition Manager.
+
+With LittleFS:
+
+- The storage node also needs the `lfs_storage` label, next to `nvs_storage`
+  (`nvs_storage: lfs_storage: partition@...`). The layouts in
+  [`dts/softsim/`](../dts/softsim) already have both. A custom layout without it fails
+  to compile in `ss_fs_littlefs.c` with a devicetree error about `lfs_storage`.
+- The template is [`lib/profile/lfs_SoftSIM.bin`](../lib/profile/lfs_SoftSIM.bin), a
+  prebuilt LittleFS image (4096-byte blocks, 12 blocks).
+- UICC paths are flat (`_3f00_7ff0_6f07` instead of `/3f00/7ff0/6f07`).
+  `CONFIG_SOFTSIM_UICC_ALT_FILE_SEPARATOR` follows the backend automatically and can't be
+  set by hand.
+- The partition is never formatted automatically. If it holds no valid LittleFS image (for
+  example, only the application was flashed), SoftSIM initialization fails with
+  "Failed to mount littlefs". Flash `merged.hex` (see
+  [the filesystem template](#the-filesystem-template)) to fix it.
+- SoftSIM mounts at `/softsim`. An application's own LittleFS shares the
+  `CONFIG_FS_LITTLEFS_*` pools with it.
+- Switching between NVS and LittleFS loses the provisioned profile: the two store data in
+  different formats. Do a pristine build and re-flash the template.
 
 ## The filesystem template
 
@@ -285,7 +324,9 @@ One more that no assert catches: some applications (e.g. `modem_shell`) fail to 
 
 - Any flash layout works if it contains a 32 kB partition labeled `nvs_storage`, plus the
   `storage_partition` label on the same node for TF-M's SPU configuration on DK-style
-  layouts. Start from the closest [`dts/softsim/*.dtsi`](../dts/softsim).
+  layouts. With `CONFIG_SOFTSIM_FS_LFS`, the same node also needs the `lfs_storage`
+  label and must be 48 kB (see [LittleFS](#littlefs)). Start from the closest
+  [`dts/softsim/*.dtsi`](../dts/softsim).
 - Moving `nvs_storage` is safe on unprovisioned devices; on provisioned fleets it orphans
   the profile. Plan the address to be stable across your product's DFU history — the
   shipped layouts are address-compatible with older Partition Manager releases for exactly
