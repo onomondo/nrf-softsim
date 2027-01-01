@@ -11,6 +11,12 @@ if(CONFIG_SOFTSIM AND CONFIG_HEAP_MEM_POOL_SIZE GREATER_EQUAL 30000)
     "k_malloc use only -- see 'Migrating from 6.1.1 and earlier' in docs/integration.md.")
 endif()
 
+if(CONFIG_SOFTSIM_FS_LFS AND CONFIG_PARTITION_MANAGER_ENABLED)
+  message(FATAL_ERROR "SoftSIM: the LittleFS backend (CONFIG_SOFTSIM_FS_LFS) needs "
+    "devicetree partitioning; it does not support the Partition Manager. "
+    "Drop -DSB_CONFIG_PARTITION_MANAGER=y or use the NVS backend.")
+endif()
+
 if(CONFIG_SOFTSIM AND NOT CONFIG_PARTITION_MANAGER_ENABLED)
   # Devicetree partitioning: generate the template SoftSIM filesystem hex at
   # the nvs_storage partition address. (With the deprecated Partition Manager
@@ -23,6 +29,14 @@ if(CONFIG_SOFTSIM AND NOT CONFIG_PARTITION_MANAGER_ENABLED)
   endif()
   dt_reg_addr(_softsim_nvs_addr PATH ${_softsim_nvs_path})
 
+  # The template image matches the selected filesystem backend; the LittleFS image
+  # (lfs_SoftSIM.bin) is built for the 48 kB nvs_storage of the storage-48k overlays.
+  if(CONFIG_SOFTSIM_FS_LFS)
+    set(_softsim_template_bin ${CMAKE_CURRENT_LIST_DIR}/lib/profile/lfs_SoftSIM.bin)
+  else()
+    set(_softsim_template_bin ${CMAKE_CURRENT_LIST_DIR}/lib/profile/template.bin)
+  endif()
+
   set(_softsim_template_hex ${CMAKE_BINARY_DIR}/onomondo-softsim/template.hex)
   add_custom_command(
     OUTPUT ${_softsim_template_hex}
@@ -30,9 +44,9 @@ if(CONFIG_SOFTSIM AND NOT CONFIG_PARTITION_MANAGER_ENABLED)
     --input-target=binary
     --output-target=ihex
     --change-address ${_softsim_nvs_addr}
-    ${CMAKE_CURRENT_LIST_DIR}/lib/profile/template.bin
+    ${_softsim_template_bin}
     ${_softsim_template_hex}
-    DEPENDS ${CMAKE_CURRENT_LIST_DIR}/lib/profile/template.bin
+    DEPENDS ${_softsim_template_bin}
   )
   add_custom_target(onomondo_softsim_template ALL DEPENDS ${_softsim_template_hex})
 
