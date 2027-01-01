@@ -568,6 +568,12 @@ int port_check_provisioned(void)
 {
 	int ret;
 	uint8_t buffer[IMSI_BIN_LEN] = {0};
+
+	/* DEINIT frees the directory table */
+	if (ss_init_fs()) {
+		return 0;
+	}
+
 	int dir_idx = ss_dir_find(fs_dir, fs_dir_count, IMSI_PATH);
 
 	if (dir_idx < 0) {

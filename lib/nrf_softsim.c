@@ -38,6 +38,8 @@ static void nrf_modem_softsim_req_handler(enum nrf_modem_softsim_cmd req, uint16
 static struct k_work_q softsim_work_q;
 static K_FIFO_DEFINE(softsim_req_fifo);
 static K_WORK_DEFINE(softsim_req_work, softsim_req_task);
+/* Serializes the filesystem and the UICC context between the worker and the API */
+static K_MUTEX_DEFINE(softsim_lock);
 static uint8_t softsim_buffer_out[SIM_HAL_MAX_LE];
 
 #ifdef CONFIG_SOFTSIM_FACTORY_RESET_ON_PROVISION
@@ -159,10 +161,25 @@ int nrf_softsim_provision(uint8_t *profile_r, size_t len)
 		return -1;
 	}
 
+	k_mutex_lock(&softsim_lock, K_FOREVER);
+
+	/* A suspended session would resume with the old profile's cached files */
+	if (ss_is_suspended(ctx)) {
+		ss_free_ctx(ctx);
+		ctx = NULL;
+		if (ss_deinit_fs()) {
+			k_mutex_unlock(&softsim_lock);
+			ss_profile_wipe(&profile);
+			LOG_ERR("SoftSIM failed to end the suspended session");
+			return -1;
+		}
+	}
+
 	/* Import to psa_crypto */
 	if (ss_utils_setup_key(AES_KEY_SIZE, profile.k, KEY_ID_KI) ||
 	    ss_utils_setup_key(AES_KEY_SIZE, profile.kic, KEY_ID_KIC) ||
 	    ss_utils_setup_key(AES_KEY_SIZE, profile.kid, KEY_ID_KID)) {
+		k_mutex_unlock(&softsim_lock);
 		LOG_ERR("SoftSIM failed to import keys into the PSA key store");
 		ss_profile_wipe(&profile);
 		return -1;
@@ -170,6 +187,7 @@ int nrf_softsim_provision(uint8_t *profile_r, size_t len)
 	LOG_INF("SoftSIM keys imported into the PSA key store");
 
 	int status = port_provision(&profile);
+	k_mutex_unlock(&softsim_lock);
 
 	/* The decoded profile holds K/KIC/KID; scrub it before the frame dies. */
 	ss_profile_wipe(&profile);
@@ -189,8 +207,14 @@ int nrf_softsim_provision(uint8_t *profile_r, size_t len)
 /* See in nrf_softsim.h */
 int nrf_softsim_check_provisioned(void)
 {
+	int ret;
+
+	k_mutex_lock(&softsim_lock, K_FOREVER);
 	/* Check first PSA key and also first NVS key. */
-	return ss_utils_check_key_existence(KEY_ID_KI) && port_check_provisioned();
+	ret = ss_utils_check_key_existence(KEY_ID_KI) && port_check_provisioned();
+	k_mutex_unlock(&softsim_lock);
+
+	return ret;
 }
 
 #ifdef CONFIG_SOFTSIM_FACTORY_RESET_ON_PROVISION
@@ -235,6 +259,8 @@ static void softsim_req_task(struct k_work *item)
 		/* Captured before the node is freed: it names the command in the peak
 		 * log and picks the post-processing below. */
 		uint8_t ins = 0;
+
+		k_mutex_lock(&softsim_lock, K_FOREVER);
 
 		if (s_req->req == NRF_MODEM_SOFTSIM_APDU && s_req->payload.data &&
 		    s_req->payload.data_len > 1) {
@@ -340,6 +366,8 @@ static void softsim_req_task(struct k_work *item)
 		if (s_req->req != NRF_MODEM_SOFTSIM_APDU || ins == 0xC2) {
 			port_commit_fs();
 		}
+
+		k_mutex_unlock(&softsim_lock);
 
 		/* Free the payload data of the request node if allocated */
 		if (s_req->payload.data) {
