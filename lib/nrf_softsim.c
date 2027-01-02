@@ -255,8 +255,8 @@ static void softsim_req_task(struct k_work *item)
 			}
 
 			if (!ss_is_suspended(ctx)) {
-				ss_reset(ctx);
 				ss_init_fs();
+				ss_reset(ctx);
 			}
 
 			int atr_len = ss_atr(ctx, softsim_buffer_out, SIM_HAL_MAX_LE);

@@ -351,6 +351,24 @@ ZTEST(softsim_handler, test_deinit_releases_the_context_and_commits)
 	zassert_is_null(ctx, "the handle must be cleared so a later INIT re-creates it");
 }
 
+static int fs_loads_at_reset;
+
+static void record_fs_loads_at_reset(struct ss_context *c)
+{
+	ARG_UNUSED(c);
+	fs_loads_at_reset = ss_init_fs_fake.call_count;
+}
+
+/* ss_reset() selects the MF, which needs the filesystem. */
+ZTEST(softsim_handler, test_init_loads_the_filesystem_before_the_reset)
+{
+	ss_reset_fake.custom_fake = record_fs_loads_at_reset;
+	submit(NRF_MODEM_SOFTSIM_INIT, 1, NULL, 0);
+	wait_for_completions(1);
+
+	zassert_equal(fs_loads_at_reset, 1);
+}
+
 ZTEST(softsim_handler, test_deinit_while_suspended_keeps_the_context)
 {
 	submit(NRF_MODEM_SOFTSIM_INIT, 1, NULL, 0);
